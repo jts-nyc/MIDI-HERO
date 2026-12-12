@@ -161,7 +161,7 @@ midi.onEvent = onInput;
 midi.onChange = () => {
   lowCByPort.clear(); // a reconnect may have reset the keyboard's octave buttons
   const id = midi.autoSelect(settings.midiPortId);
-  toast(id ? `MIDI: ${midi.listPorts().find((p) => p.id === id)?.name ?? id}` : 'MIDI keyboard disconnected');
+  if (!midi.usingComputerKeys) toast(id ? `MIDI: ${midi.listPorts().find((p) => p.id === id)?.name ?? id}` : 'MIDI keyboard disconnected');
   updateKeyboardBanner(midi);
 };
 keyboard.attach();
@@ -173,6 +173,8 @@ function midiStatusText(): string {
   if (!midi.supported) return 'No Web MIDI in this browser (Safari/iPad). Use Chrome, Edge or Firefox on a Chromebook, Mac or Windows PC.';
   if (midi.status === 'denied') return 'MIDI access was blocked. Allow it in the site settings (the icon left of the address bar), then retry.';
   if (midi.status === 'pending') return 'Requesting MIDI access…';
+  if (midi.waitingForNote) return 'Use the computer keys, or play a note on your MIDI keyboard to connect it.';
+  if (midi.usingComputerKeys) return 'Computer keys only. Choose a MIDI keyboard in Settings to use it again.';
   const ports = midi.listPorts();
   if (ports.length === 0) return 'MIDI is ready, but no keyboard is connected. Plug one in (Firefox needs it connected before allowing access).';
   const sel = ports.find((p) => p.id === midi.selectedId);
@@ -522,8 +524,15 @@ function settingsScreen(onClose: () => void): void {
       saveSettings(settings);
       if (session) toast('Speed and keyboard changes apply on restart');
     },
+    onComputerKeys: () => {
+      midi.useComputerKeys();
+      lowCByPort.clear();
+      updateKeyboardBanner(midi);
+      settingsScreen(onClose);
+    },
     onSelectPort: (id) => {
       midi.select(id);
+      updateKeyboardBanner(midi);
       settings.midiPortId = id;
       saveSettings(settings);
       lowCByPort.clear();
@@ -1209,12 +1218,9 @@ async function playTutorialSong(): Promise<void> {
   await startPlay(null);
 }
 
-/**
- * "I don't have a keyboard": stop listening to the auto-picked port for this page, so later songs
- * don't ask for a C again. Settings can enable MIDI again, or the next page load can pick it.
- */
-function useComputerKeys(): void {
-  midi.useComputerKeys();
+/** A skipped prompt must not disable a keyboard that arrives or plays later. */
+function skipKeyboardCheck(): void {
+  midi.skipSetup();
   updateKeyboardBanner(midi);
 }
 
@@ -1234,7 +1240,11 @@ function runSetup(onDone: (kb: KeyboardSize, soundSelf: boolean) => void): void 
   let finished = false;
   // MIDI access and plugging in arrive without a callback of ours (main's onChange selects the port).
   const poll = setInterval(() => {
-    if (midi.status !== st.midi || midi.selectedId !== (st.portId ?? null)) {
+    // The floating banner also has a computer-only button. Finish setup on that click.
+    if (midi.usingComputerKeys) {
+      st = { ...st, noKeyboard: true };
+      render();
+    } else if (midi.status !== st.midi || midi.selectedId !== (st.portId ?? null)) {
       st = withMidi(st, midi.status, midi.selectedId);
       render();
     }
@@ -1257,7 +1267,7 @@ function runSetup(onDone: (kb: KeyboardSize, soundSelf: boolean) => void): void 
     const el = showSetup({
       step, midi: st.midi,
       onNoKeyboard: () => {
-        useComputerKeys();
+        skipKeyboardCheck();
         st = { ...st, noKeyboard: true };
         render();
       },
@@ -1295,7 +1305,7 @@ function runGate(window: PitchWindow, s: PlaySession): void {
   const el = showGate({
     keysHint: PlaySession.keysHint(window),
     onSkip: () => {
-      useComputerKeys();
+      skipKeyboardCheck();
       gateHandler = null;
       s.resume();
       playHud(s);

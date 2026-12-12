@@ -29,6 +29,10 @@ and are scored on timing. Built for classroom use with small keyboards
   so plug in first.
 - The keyboard is picked automatically: software ports ("Midi Through", IAC, loopMIDI) are skipped,
   and the first port you play a note on is used and remembered. Settings → MIDI keyboard overrides it.
+- In the full game, **I don't have a keyboard yet** skips the check. You can start on computer keys
+  and play a note on a MIDI keyboard later, even mid-song. If the browser misses the connection,
+  check the cable and refresh. **Use computer keys only** in Settings keeps MIDI off until you
+  choose a port or reload the page.
 
 ## Development
 

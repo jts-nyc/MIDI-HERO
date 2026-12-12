@@ -64,7 +64,7 @@ export function miniKeyboard(): string {
 
 /** One step of first-run setup: one instruction, big. With a keyboard the way on is a key press. */
 export function showSetup(o: SetupScreenOptions): HTMLElement {
-  const noKb = '<button class="link" id="no-kb">I don\'t have a keyboard</button>';
+  const noKb = '<button class="link" id="no-kb">I don\'t have a keyboard yet</button>';
   // shown by setupStuck() when nothing arrives: some Chromebooks only see a keyboard after a refresh
   const stuck = '<p id="setup-stuck" hidden>Nothing yet? Check the USB cable, then <button id="refresh">Refresh the page</button></p>';
   const body: Record<SetupScreenOptions['step'], string> = {
@@ -625,7 +625,7 @@ export function showTutorial(o: TutorialScreenOptions): HTMLElement {
   const skip = '<button class="link" id="tut-skip">Skip the tutorial</button>';
   const body: Record<TutorialScreenOptions['step'], string> = {
     keys: `<h1>This is your keyboard, on the screen</h1>
-      <p class="say">Press any key on your keyboard. Watch it light up here.</p>
+      <p class="say">Press three different keys and watch them light up. On a computer, try <b>Z</b>, <b>X</b> and <b>C</b>.</p>
       <div class="tut-kb" id="tut-kb" aria-hidden="true"></div>
       <p class="got waiting" id="tut-msg" aria-live="polite">Press a key…</p>
       <p id="tut-count">0 of ${KEYS_TO_TRY} keys</p>
@@ -669,7 +669,7 @@ export function showGate(o: { keysHint: string; onSkip: () => void }): HTMLEleme
     <p class="got waiting" id="setup-msg" aria-live="polite">Waiting for a key…</p>
     <p id="setup-stuck" hidden>Nothing yet? Check the USB cable, then <button id="refresh">Refresh the page</button></p>
     <p>${esc(o.keysHint)}. This lines the game up with your keyboard.</p>
-    <button class="link" id="skip">I don't have a keyboard</button>
+    <button class="link" id="skip">I don't have a keyboard yet</button>
   </div>`);
   el.querySelector('#skip')!.addEventListener('click', o.onSkip);
   el.querySelector('#refresh')!.addEventListener('click', () => location.reload());
@@ -848,6 +848,7 @@ export interface SettingsScreenOptions {
   lockedChannel: number | null;
   onChange: (s: Settings) => void;
   onSelectPort: (id: string | null) => void;
+  onComputerKeys: () => void;
   onResetChannel: () => void;
   onResetClassDefaults: () => void;
   onCalibrate: () => void;
@@ -865,6 +866,7 @@ export function showSettings(o: SettingsScreenOptions): void {
     <div class="row" style="justify-content:space-between"><h2>Settings</h2><button id="close" class="primary">Done</button></div>
     <p>${esc(o.midiStatus)}</p>
     <label class="field">MIDI keyboard <select id="port">${opt('', o.ports.length ? '— choose —' : 'none connected', o.selectedPort ?? '')}${o.ports.map((p) => opt(p.id, p.name, o.selectedPort ?? '')).join('')}</select></label>
+    <button id="computer-only" class="link">Use computer keys only</button>
     <label class="field">Keyboard size <select id="kb">${[25, 49, 61, 88].map((k) => opt(k, `${k} keys`, s.kb)).join('')}</select></label>
     <label class="field">Timing <select id="timing">${['strict', 'normal', 'relaxed'].map((t) => opt(t, t, s.timing)).join('')}</select></label>
     <label class="field">Playback speed <select id="rate">${[0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1].map((r) => opt(r, `${Math.round(r * 100)}%`, s.rate)).join('')}</select></label>
@@ -925,6 +927,7 @@ export function showSettings(o: SettingsScreenOptions): void {
     if (i.id !== 'port') i.addEventListener('change', update);
   });
   el.querySelector<HTMLSelectElement>('#port')!.addEventListener('change', (e) => o.onSelectPort((e.target as HTMLSelectElement).value || null));
+  el.querySelector('#computer-only')!.addEventListener('click', o.onComputerKeys);
   el.querySelector('#resetch')!.addEventListener('click', o.onResetChannel);
   el.querySelector('#resetclass')!.addEventListener('click', o.onResetClassDefaults);
   el.querySelector('#calibrate')!.addEventListener('click', o.onCalibrate);
