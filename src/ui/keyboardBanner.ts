@@ -2,7 +2,7 @@
 import type { MidiPort, MidiStatus } from '../input/midiInput.ts';
 import { isVirtualPort } from '../input/ports.ts';
 
-export const BANNER_TEXT = 'Plug in your keyboard, then refresh the page.';
+export const BANNER_TEXT = 'Plug in your keyboard. If it doesn’t connect, refresh.';
 
 interface MidiState {
   status: MidiStatus;
@@ -47,7 +47,7 @@ export function updateKeyboardBanner(midi: MidiState): boolean {
     + 'background:#3a2a0b;border:2px solid #ffb020;color:#fff;font:600 20px system-ui,sans-serif;box-shadow:0 6px 24px #0008';
   el.innerHTML = `<span>${BANNER_TEXT}</span>`
     + '<button data-act="reload" style="font:inherit;padding:6px 16px;border-radius:8px;border:0;background:#ffb020;color:#000;cursor:pointer">Refresh</button>'
-    + '<button data-act="close" style="font:inherit;font-size:15px;padding:6px 12px;border-radius:8px;border:1px solid #fff6;background:none;color:#fff;cursor:pointer">Use computer keys</button>';
+    + '<button data-act="close" style="font:inherit;font-size:15px;padding:6px 12px;border-radius:8px;border:1px solid #fff6;background:none;color:#fff;cursor:pointer">Use computer keys only</button>';
   el.querySelector('[data-act="reload"]')!.addEventListener('click', () => location.reload());
   el.querySelector('[data-act="close"]')!.addEventListener('click', () => {
     midi.useComputerKeys?.();

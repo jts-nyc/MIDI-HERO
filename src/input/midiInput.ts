@@ -65,8 +65,8 @@ export class MidiInput {
   private selected: MIDIInput | null = null;
   /** the selected port has played a note, or the player chose it: no other port takes over */
   private confirmed = false;
-  /** An explicit computer-key choice lasts until Settings selects MIDI, or the page reloads. */
-  private computerKeysOnly = false;
+  /** A skipped check waits for a note. Only a deliberate computer-only choice blocks MIDI. */
+  private mode: 'auto' | 'waiting-for-note' | 'computer-only' = 'auto';
   /** connected input ids, to tell a keyboard coming or going from a port being opened */
   private inputIds = '';
   onEvent: (ev: InputEvent, portId: string) => void = () => {};
@@ -84,12 +84,24 @@ export class MidiInput {
   }
 
   get usingComputerKeys(): boolean {
-    return this.computerKeysOnly;
+    return this.mode !== 'auto';
+  }
+
+  get waitingForNote(): boolean {
+    return this.mode === 'waiting-for-note';
+  }
+
+  /** Skip the lowest-C prompt without silencing the instrument for the rest of the page. */
+  skipSetup(): void {
+    if (this.mode === 'computer-only') return;
+    this.mode = 'waiting-for-note';
+    this.selected = null;
+    this.confirmed = false;
   }
 
   /** Keep pending permissions, hotplug and notes from undoing the player's input choice. */
   useComputerKeys(): void {
-    this.computerKeysOnly = true;
+    this.mode = 'computer-only';
     this.selected = null;
     this.confirmed = false;
   }
@@ -125,7 +137,7 @@ export class MidiInput {
 
   /** The player's choice of port; null goes back to picking automatically. Returns the selected id. */
   select(id: string | null): string | null {
-    this.computerKeysOnly = false;
+    this.mode = 'auto';
     this.selected = null;
     this.confirmed = false;
     if (!id) return this.autoSelect(null);
@@ -144,7 +156,7 @@ export class MidiInput {
    * used only when the player chose it.
    */
   autoSelect(preferredId: string | null): string | null {
-    if (this.computerKeysOnly) return null;
+    if (this.usingComputerKeys) return null;
     const ports = this.listPorts().filter((p) => p.state === 'connected');
     if (this.selected && this.confirmed && ports.some((p) => p.id === this.selected!.id)) return this.selected.id;
     const hardware = ports.filter((p) => !isVirtualPort(p.name));
@@ -169,7 +181,7 @@ export class MidiInput {
 
   /** Open every hardware port, and the selected one; a virtual port nobody chose stays closed. */
   private listen(): void {
-    if (this.computerKeysOnly) return;
+    if (this.mode === 'computer-only') return;
     this.access?.inputs.forEach((port) => {
       if (port.state !== 'connected' || port.onmidimessage) return;
       if (isVirtualPort(port.name ?? '') && port.id !== this.selected?.id) return;
@@ -178,13 +190,16 @@ export class MidiInput {
   }
 
   private receive(port: MIDIInput, e: MIDIMessageEvent): void {
-    if (this.computerKeysOnly) return;
-    if (!e.data) return;
+    if (this.mode === 'computer-only') return;
+    if (port.state !== 'connected' || !e.data) return;
     const ev = parseMessage({ data: e.data, perfMs: e.timeStamp }, 'midi');
     if (!ev) return;
     let switched = false;
     if (port.id !== this.selected?.id) {
       if (this.confirmed || ev.type !== 'on' || isVirtualPort(port.name ?? '')) return;
+      // Don't let a drum pad or a control-surface message claim a skipped check.
+      if (this.waitingForNote && (ev.channel === 9 || isControlPort(port.name ?? ''))) return;
+      this.mode = 'auto';
       this.selected = port;
       switched = true;
     }
